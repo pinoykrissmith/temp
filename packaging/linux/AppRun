@@ -1,0 +1,67 @@
+#!/bin/sh
+# The Inhale AppImage: the release's inhale-builder (packaging/release.sh), which carries the sources and every build
+# tool, and its own windows (the setup, the progress, errors). inhale-builder keeps the game it builds (builds/default)
+# beside itself, in a version folder (build_driver::play), and the AppImage is read-only: so it is copied out first,
+# once per version, into data/Inhale beside the AppImage, and run from there.
+#   Inhale-aarch64.AppImage                 the game: inhale-builder plays the profile in data/profile (the first time,
+#                                           its setup window asks for the game; --play says the same)
+#   Inhale-aarch64.AppImage --cli <args>    inhale-builder itself, e.g. --cli check --game game.nup
+#
+# (inhale: portable) Everything it keeps is in the folder "data" beside the AppImage:
+#   data/            what was in ~/.local/share/inhale (the program and the built game in Inhale/, screenshots, recordings,
+#                    nfc, mods' items): INHALE_DATA_DIR, build-core's portable.rs
+#   data/profile/    what was in ~/.config/Inhale: the settings, the saves (saves/), the mods
+#   data/cache/      what was in ~/.cache/inhale: the build's work files and the shader caches; may be deleted
+# The first start without a data folder copies the older places' files into it and leaves them where they are. To update,
+# put the new AppImage beside the same data folder.
+HERE="$(dirname "$(readlink -f "$0")")"
+case "${APPIMAGE:-}" in
+    /*) BESIDE="$(dirname "$(readlink -f "$APPIMAGE")")" ;;
+    *) BESIDE="$(dirname "$HERE")" ;;   # (AppRun run from an unpacked AppImage: beside its folder)
+esac
+DATA="$BESIDE/data"
+OLD_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/inhale"
+OLD_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/Inhale"
+if [ ! -d "$DATA" ]; then
+    NEW="$BESIDE/.data-new"
+    rm -rf "$NEW"
+    mkdir -p "$NEW" || { echo "Inhale: the folder $BESIDE cannot be written to: move the AppImage to one that can" >&2; exit 1; }
+    if [ -d "$OLD_DATA" ]; then
+        # (not Inhale/, the old program and its built game: this one makes its own)
+        for f in "$OLD_DATA"/* "$OLD_DATA"/.[!.]*; do
+            [ -e "$f" ] && [ "$f" != "$OLD_DATA/Inhale" ] && { cp -a "$f" "$NEW/" || exit 1; }
+        done
+    fi
+    [ -d "$OLD_PROFILE" ] && { cp -a "$OLD_PROFILE" "$NEW/profile" || exit 1; }
+    mv "$NEW" "$DATA" || exit 1
+fi
+if [ ! -w "$DATA" ]; then
+    echo "Inhale: the folder $DATA cannot be written to" >&2
+    exit 1
+fi
+mkdir -p "$DATA/profile" "$DATA/cache" "$DATA/nfc"
+export INHALE_DATA_DIR="$DATA" INHALE_NFC_DIR="$DATA/nfc" XDG_CACHE_HOME="$DATA/cache"
+VERSION_DIR="$DATA/Inhale"
+PROGRAM="$VERSION_DIR/Inhale"
+# (the copy is this AppImage's when its VERSION is: a new AppImage writes a new copy beside the old, then renames it in,
+# so a game or a build still running from the old one keeps its file)
+if [ "$(cat "$VERSION_DIR/.appimage-version" 2>/dev/null)" != "$(cat "$HERE/usr/lib/inhale/VERSION")" ] || [ ! -x "$PROGRAM" ]; then
+    mkdir -p "$VERSION_DIR" &&
+        cp "$HERE/usr/lib/inhale/Inhale" "$PROGRAM.new" && chmod 755 "$PROGRAM.new" && mv -f "$PROGRAM.new" "$PROGRAM" &&
+        cp "$HERE/usr/lib/inhale/VERSION" "$VERSION_DIR/.appimage-version" ||
+        { echo "Inhale: inhale-builder could not be copied into $VERSION_DIR" >&2; exit 1; }
+fi
+# (what the AppImage's runtime sets, which neither inhale-builder nor the game should take)
+for name in $(env | awk -F= '$1 ~ /^(APPDIR|APPIMAGE|ARGV0|OWD)/ || $1 == "LD_LIBRARY_PATH" { print $1 }'); do
+    unset "$name"
+done
+case "${1:-}" in
+    --cli)
+        shift
+        exec "$PROGRAM" "$@"
+        ;;
+    --play)
+        shift
+        ;;
+esac
+exec "$PROGRAM" --profile "$DATA/profile" "$@"

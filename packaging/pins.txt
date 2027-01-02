@@ -1,0 +1,14 @@
+# Every file the release packages download (packaging/fetch.py): one line each,
+#
+#   <name> <version> <os> <url> <sha256>
+#
+# os: linux (the AppImage), windows (the installer) or any (both). A download whose SHA-256 differs stops the build. The
+# build tools are not here: inhale-builder carries tools.lock's (packaging/release.sh), as upstream's does. What is here
+# is the AppImage's packer. To bump one: CONTRIBUTING.md, "Bump a pin".
+#
+# Linux: the AppImage packer and its runtime
+appimagetool    1.9.1         linux   https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+appimage-runtime 20251108     linux   https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+# (inhale) the same for ARM64
+appimagetool    1.9.1         linux-arm64 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-aarch64.AppImage f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+appimage-runtime 20251108     linux-arm64 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
